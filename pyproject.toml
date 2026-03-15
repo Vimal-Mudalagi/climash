@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "climash"
+version = "0.1.0"
+description = "Ambient terminal weather effects – snow, rain, sun, and spring leaves"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Climash Contributors" },
+]
+keywords = ["terminal", "cli", "animation", "weather", "ascii-art", "rain", "snow"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Terminals",
+  "Topic :: Utilities",
+]
+# No mandatory third-party runtime dependencies – uses stdlib only.
+# Optional extras for richer rendering can be added later.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-timeout"]
+
+[project.scripts]
+climash = "climash.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["climash*"]
