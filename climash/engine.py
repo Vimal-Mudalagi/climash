@@ -1,14 +1,15 @@
 """Background animation engine for Climash.
 
-The engine runs in a daemon thread and renders particles to a small reserved
-region at the *top* of the terminal using ANSI escape sequences.  The user's
-cursor position is saved and restored every frame so normal shell output is
-never disturbed.
+The engine runs in a daemon thread and renders particles across the full
+terminal area using ANSI escape sequences.  The user's cursor position is saved
+and restored every frame so normal shell output is never disturbed.
+
+When running as a background daemon process (forked by ``climash start``) the
+cursor is intentionally *not* hidden so the user can still see their prompt.
 """
 
 from __future__ import annotations
 
-import os
 import shutil
 import sys
 import threading
@@ -38,19 +39,34 @@ def _erase_line() -> str:
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 
-RESERVED_ROWS = 3       # number of terminal rows used for animation
+# Rows to leave at the bottom for the user's shell prompt / command line.
+BOTTOM_MARGIN = 2
 TARGET_FPS = 12         # frames per second
 FRAME_SLEEP = 1.0 / TARGET_FPS
-PARTICLE_DENSITY = 0.12  # particles per column (approx)
+# Particle density per terminal cell (column × row).  Keeping it low keeps the
+# animation subtle and performance lightweight.
+PARTICLE_DENSITY = 0.04
 
 
 # ─── Engine ───────────────────────────────────────────────────────────────────
 
 class AnimationEngine:
-    """Manages a single background animation loop."""
+    """Manages a single background animation loop.
 
-    def __init__(self, theme: Theme) -> None:
+    Parameters
+    ----------
+    theme:
+        The :class:`~climash.themes.Theme` to animate.
+    daemon:
+        When *True* the engine is running as a background daemon process.
+        In that mode the cursor is **not** hidden so the user can still see
+        their shell prompt, and write errors are silently swallowed so a
+        closed terminal doesn't produce noise.
+    """
+
+    def __init__(self, theme: Theme, daemon: bool = False) -> None:
         self.theme = theme
+        self.daemon = daemon
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -73,9 +89,9 @@ class AnimationEngine:
         self._stop_event.set()
         if self._thread:
             self._thread.join(timeout=2.0)
-        # Restore terminal to clean state
-        sys.stdout.write(SHOW_CURSOR)
-        sys.stdout.flush()
+        if not self.daemon:
+            sys.stdout.write(SHOW_CURSOR)
+            sys.stdout.flush()
 
     def is_running(self) -> bool:
         return bool(self._thread and self._thread.is_alive())
@@ -90,24 +106,26 @@ class AnimationEngine:
 
     def _run(self) -> None:
         width, height = self._get_terminal_size()
-        count = max(5, int(width * PARTICLE_DENSITY))
-        particles = create_particles(self.theme, width, RESERVED_ROWS, count)
+        anim_rows = max(3, height - BOTTOM_MARGIN)
+        count = max(10, int(width * anim_rows * PARTICLE_DENSITY))
+        particles = create_particles(self.theme, width, anim_rows, count)
 
-        # Hide cursor during animation to reduce flicker
-        sys.stdout.write(HIDE_CURSOR)
-        sys.stdout.flush()
+        if not self.daemon:
+            sys.stdout.write(HIDE_CURSOR)
+            sys.stdout.flush()
 
         try:
             while not self._stop_event.is_set():
-                new_width, _ = self._get_terminal_size()
-                if new_width != width:
+                new_width, new_height = self._get_terminal_size()
+                new_anim_rows = max(3, new_height - BOTTOM_MARGIN)
+                if new_width != width or new_anim_rows != anim_rows:
                     width = new_width
-                    count = max(5, int(width * PARTICLE_DENSITY))
-                    # Re-create particles for new width
-                    particles = create_particles(self.theme, width, RESERVED_ROWS, count)
+                    anim_rows = new_anim_rows
+                    count = max(10, int(width * anim_rows * PARTICLE_DENSITY))
+                    particles = create_particles(self.theme, width, anim_rows, count)
 
-                particles = update_particles(particles, self.theme, width, RESERVED_ROWS, count)
-                frame_lines = render_frame(particles, width, RESERVED_ROWS)
+                particles = update_particles(particles, self.theme, width, anim_rows, count)
+                frame_lines = render_frame(particles, width, anim_rows)
 
                 buf = [SAVE_CURSOR]
                 for i, line in enumerate(frame_lines):
@@ -116,17 +134,25 @@ class AnimationEngine:
                     buf.append(line)
                 buf.append(RESTORE_CURSOR)
 
-                sys.stdout.write("".join(buf))
-                sys.stdout.flush()
+                try:
+                    sys.stdout.write("".join(buf))
+                    sys.stdout.flush()
+                except (BrokenPipeError, IOError):
+                    # Terminal was closed – exit gracefully
+                    break
 
                 time.sleep(FRAME_SLEEP)
         finally:
-            # Clear the reserved rows on exit
+            # Clear the animation area on exit
             buf = [SAVE_CURSOR]
-            for i in range(RESERVED_ROWS):
+            for i in range(anim_rows):
                 buf.append(_move_cursor(i + 1, 1))
                 buf.append(_erase_line())
             buf.append(RESTORE_CURSOR)
-            buf.append(SHOW_CURSOR)
-            sys.stdout.write("".join(buf))
-            sys.stdout.flush()
+            if not self.daemon:
+                buf.append(SHOW_CURSOR)
+            try:
+                sys.stdout.write("".join(buf))
+                sys.stdout.flush()
+            except (BrokenPipeError, IOError):
+                pass
