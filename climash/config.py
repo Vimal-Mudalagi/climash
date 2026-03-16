@@ -3,9 +3,11 @@
 import json
 import os
 from pathlib import Path
+from typing import Optional
 
 CONFIG_DIR = Path.home() / ".climash"
 CONFIG_FILE = CONFIG_DIR / "config.json"
+PID_FILE = CONFIG_DIR / "daemon.pid"
 
 VALID_THEMES = ("snow", "rain", "sun", "spring", "random")
 
@@ -56,3 +58,29 @@ def disable_theme() -> None:
     cfg = load_config()
     cfg["default"] = "none"
     save_config(cfg)
+
+
+# ─── Daemon PID management ────────────────────────────────────────────────────
+
+def save_pid(pid: int) -> None:
+    """Persist the daemon process PID to disk."""
+    _ensure_config_dir()
+    PID_FILE.write_text(str(pid))
+
+
+def load_pid() -> Optional[int]:
+    """Return the stored daemon PID, or None if no PID file exists."""
+    if PID_FILE.exists():
+        try:
+            return int(PID_FILE.read_text().strip())
+        except (ValueError, OSError):
+            pass
+    return None
+
+
+def clear_pid() -> None:
+    """Remove the daemon PID file."""
+    try:
+        PID_FILE.unlink(missing_ok=True)
+    except OSError:
+        pass

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import random
 import signal
 import sys
@@ -13,8 +14,11 @@ from typing import Optional
 from climash import __version__
 from climash.config import (
     VALID_THEMES,
+    clear_pid,
     disable_theme,
     get_default_theme,
+    load_pid,
+    save_pid,
     set_default_theme,
 )
 from climash.engine import AnimationEngine
@@ -37,11 +41,13 @@ def _print_banner() -> None:
     print(BANNER)
     print("  Version :", __version__)
     print()
+    print("  ♥ by Vi")
+    print()
     print("  Usage   : climash <command> [theme]")
     print()
     print("  Commands:")
-    print("    start [theme]   Start animation (default: configured/random theme)")
-    print("    stop            Stop running animation")
+    print("    start [theme]   Start animation in background (default: configured/random theme)")
+    print("    stop            Stop running background animation")
     print("    themes          List available themes")
     print("    set <theme>     Set default theme")
     print("    random          Set default theme to random")
@@ -78,34 +84,89 @@ def cmd_start(theme_name: str | None) -> None:
     name = _resolve_theme(theme_name)
     theme = THEMES[name]
 
-    print(f"[climash] Starting '{name}' animation  (Ctrl-C to stop)")
+    # Check if an animation is already running
+    existing_pid = load_pid()
+    if existing_pid is not None:
+        try:
+            os.kill(existing_pid, 0)  # Signal 0 = existence check
+            print(
+                f"[climash] Animation already running (PID {existing_pid})."
+                " Run 'climash stop' first."
+            )
+            sys.exit(1)
+        except (ProcessLookupError, OSError):
+            clear_pid()  # Stale PID file – clean up and continue
 
-    engine = AnimationEngine(theme)
-    engine.start()
+    if hasattr(os, "fork"):
+        # ── Unix path: fork a daemon process ────────────────────────────
+        pid = os.fork()
 
-    def _stop(signum: Optional[int] = None, frame: Optional[FrameType] = None) -> None:
-        engine.stop()
-        print("\n[climash] Animation stopped.")
-        sys.exit(0)
+        if pid > 0:
+            # Parent: print status and exit, returning the shell prompt.
+            save_pid(pid)
+            print(f"[climash] '{name}' animation started in background (PID {pid}).")
+            print("[climash] Run 'climash stop' to stop.")
+            sys.exit(0)
 
-    signal.signal(signal.SIGINT, _stop)
-    if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, _stop)
+        # ── Child daemon process ─────────────────────────────────────────
+        # Ignore SIGINT so Ctrl+C in the terminal does not kill us.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
 
-    # Keep the main thread alive while the background thread runs
-    try:
+        engine = AnimationEngine(theme, daemon=True)
+        engine.start()
+
+        def _stop_daemon(signum: Optional[int] = None, frame: Optional[FrameType] = None) -> None:
+            engine.stop()
+            clear_pid()
+            os._exit(0)
+
+        signal.signal(signal.SIGTERM, _stop_daemon)
+        if hasattr(signal, "SIGHUP"):
+            signal.signal(signal.SIGHUP, _stop_daemon)  # type: ignore[attr-defined]
+
         while engine.is_running():
             time.sleep(0.5)
-    except KeyboardInterrupt:
-        _stop()
+
+        clear_pid()
+        os._exit(0)
+
+    else:
+        # ── Non-Unix fallback: run in foreground ────────────────────────
+        print(f"[climash] Starting '{name}' animation. Kill the process to stop.")
+
+        engine = AnimationEngine(theme, daemon=False)
+        engine.start()
+
+        def _stop(signum: Optional[int] = None, frame: Optional[FrameType] = None) -> None:
+            engine.stop()
+            print("\n[climash] Animation stopped.")
+            sys.exit(0)
+
+        if hasattr(signal, "SIGTERM"):
+            signal.signal(signal.SIGTERM, _stop)
+
+        try:
+            while engine.is_running():
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            _stop()
 
 
 def cmd_stop() -> None:
-    # The stop command is a convenience stub.  Because Climash runs in-process
-    # (started by `climash start`), the canonical way to stop it is Ctrl-C.
-    # When running detached the user can also kill the process by PID.
-    print("[climash] To stop a running Climash animation press Ctrl-C in the")
-    print("         terminal where it is running, or use 'kill <PID>'.")
+    pid = load_pid()
+    if pid is None:
+        print("[climash] No running animation found.")
+        return
+
+    try:
+        os.kill(pid, signal.SIGTERM)
+        clear_pid()
+        print(f"[climash] Animation stopped (PID {pid}).")
+    except ProcessLookupError:
+        clear_pid()
+        print("[climash] Animation process not found (already stopped?).")
+    except PermissionError:
+        print(f"[climash] Permission denied to stop process {pid}.")
 
 
 def cmd_themes() -> None:
@@ -153,7 +214,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
 
     # start
-    p_start = sub.add_parser("start", help="Start animation")
+    p_start = sub.add_parser("start", help="Start animation in background")
     p_start.add_argument(
         "theme",
         nargs="?",
@@ -164,7 +225,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     # stop
-    sub.add_parser("stop", help="Stop running animation")
+    sub.add_parser("stop", help="Stop running background animation")
 
     # themes
     sub.add_parser("themes", help="List available themes")
