@@ -27,16 +27,80 @@ The animation runs in a **background thread** at ~12 FPS. It never clears the fu
 
 ## Installation
 
+### Windows PowerShell
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+climash
+```
+
+If the `climash` launcher is not on your PATH yet, use:
+
+```powershell
+python -m climash.main
+```
+
+If you cloned the repo into a folder with spaces in the path, quote it:
+
+```powershell
+python -m pip install -e "D:\DUK Study\Projects-Personal\climash"
+```
+
+In PowerShell, do not use `start` by itself. That is PowerShell's built-in
+`Start-Process` alias. Always call the app as `climash start`.
+
+If PowerShell still tries to treat `start` like a shell command, use the
+stop-parsing operator:
+
+```powershell
+climash --% start
+```
+
+### Linux / macOS shell
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+climash
+```
+
+If the launcher is not available, use:
+
+```bash
+python -m climash.main
+```
+
+### Install from PyPI
+
 ```bash
 pip install climash
 ```
 
-Or install from source:
+Or install from source on either platform:
 
 ```bash
 git clone https://github.com/Vimal-Mudalagi/climash.git
 cd climash
 pip install -e .
+```
+
+If you want to verify the install on a fresh system, run:
+
+```bash
+climash --help
+climash themes
+climash start
+```
+
+If the `climash` command is not available yet, use the module form:
+
+```bash
+python -m climash.main --help
+python -m climash.main themes
+python -m climash.main start
 ```
 
 **Requirements:** Python 3.10+ — no mandatory third-party dependencies.
@@ -63,6 +127,19 @@ climash stop
 
 # List all themes
 climash themes
+```
+
+If the `climash` command is not available in your shell yet, run:
+
+```bash
+python -m climash.main
+```
+
+If you are in PowerShell and the launcher is missing, use:
+
+```powershell
+python -m climash.main themes
+python -m climash.main start
 ```
 
 ---
@@ -94,6 +171,14 @@ climash start snow
 climash start rain
 climash start sun
 climash start spring
+```
+
+On Windows PowerShell, use `climash start` rather than `start`.
+
+If that still opens the PowerShell `Start-Process` prompt, run:
+
+```powershell
+climash --% start
 ```
 
 Press **Ctrl-C** to stop.
@@ -208,6 +293,15 @@ climash start &
 ```fish
 climash start &
 ```
+
+**PowerShell** (`$PROFILE`):
+
+```powershell
+climash start
+```
+
+On Windows, `climash start` runs in the foreground. If you want a detached
+session, launch it from a separate terminal window or use a background job.
 
 > **Tip:** `climash set snow` (or any theme) before adding to your rc file so the same theme starts each session.
 
