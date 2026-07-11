@@ -45,7 +45,7 @@ python -m climash.main
 If you cloned the repo into a folder with spaces in the path, quote it:
 
 ```powershell
-python -m pip install -e "D:\DUK Study\Projects-Personal\climash"
+python -m pip install -e "folder path"
 ```
 
 In PowerShell, do not use `start` by itself. That is PowerShell's built-in
