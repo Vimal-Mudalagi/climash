@@ -1,0 +1,119 @@
+# Contributing to Climash ☁️
+
+First of all, thank you for considering contributing to **Climash**! 🎉
+
+Climash is an open-source Python CLI that brings beautiful ambient weather animations to your terminal while keeping your workflow uninterrupted.
+
+Whether you're fixing a bug, improving performance, adding a new animation, or simply improving the documentation, every contribution is appreciated.
+
+---
+
+## Ways to Contribute
+
+You can help by:
+
+- 🐛 Fixing bugs
+- ⚡ Improving performance (lower CPU & memory usage)
+- 🧹 Refactoring and cleaning up the codebase
+- 🖥️ Improving Windows compatibility
+- 🐧 Improving Linux support
+- 🍎 Improving macOS support
+- 🎨 Creating new ambient animation effects
+- 🧪 Writing unit tests
+- 📖 Improving documentation
+- 💡 Suggesting new ideas and features
+
+---
+
+## Current Areas Looking for Help
+
+We're especially looking for contributors interested in:
+
+- Smooth, flicker-free animations
+- Low CPU usage and efficient rendering
+- Cross-platform compatibility (Windows, Linux, macOS)
+- Better terminal rendering
+- Code architecture and maintainability
+- Plugin/custom animation support
+- Animation timing improvements
+- Bug fixing
+- Packaging and release improvements
+- Automated testing (pytest)
+
+---
+
+## Getting Started
+
+Check README.md
+---
+
+## Before Opening a Pull Request
+
+Please make sure:
+
+- Your code runs correctly.
+- Existing functionality isn't broken.
+- Code is reasonably documented.
+- Keep pull requests focused on a single feature or fix whenever possible.
+
+---
+
+## Reporting Bugs
+
+Found a bug?
+
+Please include:
+
+- Operating System
+- Python version
+- Terminal emulator
+- Steps to reproduce
+- Expected behavior
+- Actual behavior
+- Screenshots or GIFs (if applicable)
+
+---
+
+## Feature Requests
+
+Have an idea?
+
+Open an Issue and describe:
+
+- The problem you're trying to solve
+- Your proposed solution
+- Any alternative ideas
+
+Creative ideas are always welcome!
+
+---
+
+## Code Style
+
+- Follow PEP 8 where practical.
+- Keep functions small and readable.
+- Prefer clear code over clever code.
+- Add comments only where they improve understanding.
+
+---
+
+## Good First Issues
+
+If you're new to the project, look for issues labeled:
+
+- `good first issue`
+- `help wanted`
+- `bug`
+- `enhancement`
+
+These are great places to start.
+
+---
+
+## Questions?
+
+If you're unsure where to begin, open an Issue and say you'd like to contribute. I'll be happy to help point you in the right direction.
+
+---
+
+Thank you for helping make **Climash** better! ❤️
