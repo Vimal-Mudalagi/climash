@@ -21,7 +21,7 @@ from climash.config import (
     save_pid,
     set_default_theme,
 )
-from climash.engine import AnimationEngine
+from climash.engine import AnimationEngine, reset_terminal
 from climash.themes import THEMES, list_themes
 
 # ─── Banner ──────────────────────────────────────────────────────────────────
@@ -48,6 +48,7 @@ def _print_banner() -> None:
     print("  Commands:")
     print("    start [theme]   Start animation in background (default: configured/random theme)")
     print("    stop            Stop running background animation")
+    print("    reset           Restore cursor visibility and text attributes")
     print("    themes          List available themes")
     print("    set <theme>     Set default theme")
     print("    random          Set default theme to random")
@@ -81,6 +82,8 @@ def _print_themes() -> None:
 # ─── Command handlers ────────────────────────────────────────────────────────
 
 def cmd_start(theme_name: str | None) -> None:
+    if not sys.stdout.isatty():
+        sys.exit("[climash] Animation requires a terminal.")
     name = _resolve_theme(theme_name)
     theme = THEMES[name]
 
@@ -226,6 +229,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # stop
     sub.add_parser("stop", help="Stop running background animation")
+    sub.add_parser("reset", help="Restore cursor visibility and text attributes")
 
     # themes
     sub.add_parser("themes", help="List available themes")
@@ -262,6 +266,8 @@ def main() -> None:
         cmd_start(getattr(args, "theme", None))
     elif args.command == "stop":
         cmd_stop()
+    elif args.command == "reset":
+        reset_terminal()
     elif args.command == "themes":
         cmd_themes()
     elif args.command == "set":

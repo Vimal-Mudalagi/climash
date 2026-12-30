@@ -187,7 +187,14 @@ Press **Ctrl-C** to stop.
 
 ### `climash stop`
 
-Prints guidance on stopping the animation (Ctrl-C or `kill <PID>`).
+Stops the background animation. Use Ctrl-C to stop a foreground animation.
+
+### `climash reset`
+
+Restore cursor visibility and normal text attributes in the current terminal.
+This does not start or stop an animation, clear the screen, or change settings.
+It writes nothing when redirected. Neither animation mode hides the cursor,
+so even an abrupt exit does not depend on a final "show cursor" sequence.
 
 ---
 
@@ -313,7 +320,7 @@ session, launch it from a separate terminal window or use a background job.
 2. The engine detects the terminal width dynamically.
 3. Each frame (~12 FPS):
    - Saves the current cursor position (`ESC 7`).
-   - Moves to rows 1–3 (the reserved animation region).
+   - Leaves the bottom two rows for the prompt, pausing if no rows remain.
    - Renders updated particle positions.
    - Restores the cursor (`ESC 8`).
 4. When stopped, the reserved rows are cleared and the cursor is restored.
