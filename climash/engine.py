@@ -4,8 +4,7 @@ The engine runs in a daemon thread and renders particles across the full
 terminal area using ANSI escape sequences.  The user's cursor position is saved
 and restored every frame so normal shell output is never disturbed.
 
-When running as a background daemon process (forked by ``climash start``) the
-cursor is intentionally *not* hidden so the user can still see their prompt.
+Neither mode changes cursor visibility, even if killed without cleanup.
 """
 
 from __future__ import annotations
@@ -24,8 +23,17 @@ from climash.themes import Theme
 ESC = "\033"
 SAVE_CURSOR = f"{ESC}7"
 RESTORE_CURSOR = f"{ESC}8"
-HIDE_CURSOR = f"{ESC}[?25l"
 SHOW_CURSOR = f"{ESC}[?25h"
+
+
+def reset_terminal() -> None:
+    """Recover normal text attributes and cursor visibility on request."""
+    try:
+        if sys.stdout.isatty():
+            sys.stdout.write(f"{ESC}[0m{SHOW_CURSOR}")
+            sys.stdout.flush()
+    except (OSError, ValueError):
+        pass  # The terminal may already be closed.
 
 
 def _move_cursor(row: int, col: int) -> str:
@@ -59,9 +67,7 @@ class AnimationEngine:
         The :class:`~climash.themes.Theme` to animate.
     daemon:
         When *True* the engine is running as a background daemon process.
-        In that mode the cursor is **not** hidden so the user can still see
-        their shell prompt, and write errors are silently swallowed so a
-        closed terminal doesn't produce noise.
+        Both modes leave the cursor visible and tolerate a closed terminal.
     """
 
     def __init__(self, theme: Theme, daemon: bool = False) -> None:
@@ -89,9 +95,6 @@ class AnimationEngine:
         self._stop_event.set()
         if self._thread:
             self._thread.join(timeout=2.0)
-        if not self.daemon:
-            sys.stdout.write(SHOW_CURSOR)
-            sys.stdout.flush()
 
     def is_running(self) -> bool:
         return bool(self._thread and self._thread.is_alive())
@@ -105,19 +108,20 @@ class AnimationEngine:
         return size.columns, size.lines
 
     def _run(self) -> None:
-        width, height = self._get_terminal_size()
-        anim_rows = max(3, height - BOTTOM_MARGIN)
-        count = max(10, int(width * anim_rows * PARTICLE_DENSITY))
-        particles = create_particles(self.theme, width, anim_rows, count)
+        try:
+            if not sys.stdout.isatty():
+                return
+        except (OSError, ValueError):
+            return
 
-        if not self.daemon:
-            sys.stdout.write(HIDE_CURSOR)
-            sys.stdout.flush()
-
+        width = anim_rows = 0
         try:
             while not self._stop_event.is_set():
                 new_width, new_height = self._get_terminal_size()
-                new_anim_rows = max(3, new_height - BOTTOM_MARGIN)
+                new_anim_rows = new_height - BOTTOM_MARGIN
+                if new_width <= 0 or new_anim_rows <= 0:
+                    self._stop_event.wait(FRAME_SLEEP)
+                    continue
                 if new_width != width or new_anim_rows != anim_rows:
                     width = new_width
                     anim_rows = new_anim_rows
@@ -137,22 +141,23 @@ class AnimationEngine:
                 try:
                     sys.stdout.write("".join(buf))
                     sys.stdout.flush()
-                except (BrokenPipeError, IOError):
+                except (OSError, ValueError):
                     # Terminal was closed – exit gracefully
                     break
 
                 time.sleep(FRAME_SLEEP)
         finally:
-            # Clear the animation area on exit
-            buf = [SAVE_CURSOR]
-            for i in range(anim_rows):
-                buf.append(_move_cursor(i + 1, 1))
-                buf.append(_erase_line())
-            buf.append(RESTORE_CURSOR)
-            if not self.daemon:
-                buf.append(SHOW_CURSOR)
-            try:
-                sys.stdout.write("".join(buf))
-                sys.stdout.flush()
-            except (BrokenPipeError, IOError):
-                pass
+            # A resize during the last frame may have moved the prompt up.
+            _, height = self._get_terminal_size()
+            rows = min(anim_rows, height - BOTTOM_MARGIN)
+            if rows > 0:
+                buf = [SAVE_CURSOR]
+                for i in range(rows):
+                    buf.append(_move_cursor(i + 1, 1))
+                    buf.append(_erase_line())
+                buf.append(RESTORE_CURSOR)
+                try:
+                    sys.stdout.write("".join(buf))
+                    sys.stdout.flush()
+                except (OSError, ValueError):
+                    pass
